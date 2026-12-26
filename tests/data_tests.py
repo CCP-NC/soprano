@@ -6,6 +6,7 @@ Test code for data retrieval
 
 import unittest
 
+import scipy.constants as cnst
 from ase.data import vdw_radii as vdw_radii_ase
 
 from soprano.data import nmr_gamma, nmr_quadrupole, nmr_spin, vdw_radius
@@ -20,6 +21,10 @@ class TestData(unittest.TestCase):
     def test_gamma(self):
         self.assertEqual(nmr_gamma("H"), 267522128.0)
         self.assertEqual(nmr_gamma("H", 2), 41066279.1)
+        # recommended magnetic moments (in nuclear magnetons) and spins, IAEA INDC(NDS)-0915
+        for el, iso, mu, spin in (("Li", 8, 1.65350, 2), ("Mo", 95, -0.9097, 2.5), ("Hf", 179, -0.6389, 4.5)):
+            gamma = mu / spin * cnst.physical_constants["nuclear magneton"][0] / cnst.hbar
+            self.assertAlmostEqual(nmr_gamma(el, iso) / gamma, 1.0, places=2)
 
     def test_spin(self):
         self.assertEqual(nmr_spin("H"), 0.5)
