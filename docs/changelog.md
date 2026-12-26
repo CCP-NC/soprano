@@ -174,6 +174,8 @@ All notable changes to Soprano are documented here.
   same type (e.g. two shielding tensors) but use different eigenvalue orders, since the angles then
   differ (e.g. by 90° in γ). Mixing types, such as a Haeberlen-ordered shielding tensor with an
   NQR-ordered EFG tensor, stays silent. Returned values are unchanged.
+- Corrected the gyromagnetic ratios of ¹⁷⁹Hf (a factor of 10⁷ was missing), ⁹⁵Mo (wrong sign) and
+  ⁸Li (ten times too large) in `nmrdata.json`.
 - **`NMRCalculator.spectrum_1d` with `freq_units='MHz'` for negative-gamma nuclei** (e.g. ¹⁷O)
   returned an empty spectrum, because the powder average needs an ascending axis and the MHz axis
   is descending. The spectrum is now computed on an ascending axis and returned in the requested
