@@ -181,10 +181,14 @@ class TriAvg(PowderScheme):
         triweights = np.average(weights[tris], axis=1)
         y = np.zeros(x.shape)
 
-        # Use shared bin edges. Building them from the centre keeps zero
-        # exactly on an edge for an even, symmetric grid.
-        dx = (x[-1] - x[0]) / (len(x) - 1)
-        edges = (x[0] + x[-1]) / 2 + dx * (np.arange(len(x) + 1) - len(x) / 2)
+        # Form shared edges from the actual bin centres, including integer axes.
+        x = np.asarray(x, dtype=float)
+        edges = np.empty(len(x) + 1)
+        edges[1:-1] = (x[:-1] + x[1:]) / 2
+        edges[0] = x[0] - (x[1] - x[0]) / 2
+        edges[-1] = x[-1] + (x[-1] - x[-2]) / 2
+        # A nominal zero edge can be off by a rounding error in linspace.
+        edges[np.abs(edges) <= np.spacing(x[-1] - x[0])] = 0.0
 
         # A triangle with no frequency spread gives a delta peak. Split its
         # weight equally between neighbours if it falls on a shared edge.

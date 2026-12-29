@@ -155,6 +155,28 @@ class PowderAverageTestCase(unittest.TestCase):
         line = avg.average(x, y, np.ones(3), np.array([[0, 1, 2]]))
         np.testing.assert_allclose(line[49:51], [2 / 3, 1 / 3])
 
+    def test_decimal_bin_edges(self):
+        avg = TriAvg("octant")
+        weights = np.ones(3)
+        tris = np.array([[0, 1, 2]])
+        x = np.linspace(0, 1, 11)
+        edge = (x[0] + x[1]) / 2
+        for width in (0, np.spacing(edge)):
+            y = np.array([edge - width, edge, edge + width])
+            line = avg.average(x, y, weights, tris)
+            np.testing.assert_allclose(line[:2], [0.5, 0.5])
+        line = avg.average(np.linspace(0, 0.6, 7), np.full(3, 0.65), weights, tris)
+        self.assertAlmostEqual(line[-1], 1.0)
+        line = avg.average(np.linspace(0.05, 0.95, 10), np.zeros(3), weights, tris)
+        self.assertAlmostEqual(line[0], 1.0)
+
+    def test_integer_frequency_axis(self):
+        avg = TriAvg("octant")
+        x = np.arange(20, 120, dtype=np.int8)
+        y = np.array([67.0, 68.0, 69.0])
+        line = avg.average(x, y, np.ones(3), np.array([[0, 1, 2]]))
+        self.assertAlmostEqual(line.sum(), 1.0)
+
     def test_first_order_central_transition(self):
         calc = NMRCalculator(io.read(_TESTDATA_DIR / "ethanol.magres"))
         calc.set_element_isotope("O", 17)
