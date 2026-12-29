@@ -174,15 +174,34 @@ class TriAvg(PowderScheme):
         return np.array([ct, st, cp, sp]).T, weights, tris
 
     def average(self, x, y, weights, tris):
-        # Fix: Remove any trailing singleton dimensions from tris
-        tris = np.squeeze(tris)
+        # Remove trailing singleton dimensions, keeping a single triangle 2D.
+        tris = np.reshape(tris, (-1, 3))
 
         triy = np.sort(y[tris], axis=1)
         triweights = np.average(weights[tris], axis=1)
         y = np.zeros(x.shape)
 
-        dx = np.array([-x[1] + x[0], x[1] - x[0]])
-        rects = np.repeat(dx[None, :] / 2.0, len(y), axis=0) + x[:, None]
+        # Use shared bin edges. Building them from the centre keeps zero
+        # exactly on an edge for an even, symmetric grid.
+        dx = (x[-1] - x[0]) / (len(x) - 1)
+        edges = (x[0] + x[-1]) / 2 + dx * (np.arange(len(x) + 1) - len(x) / 2)
+
+        # A triangle with no frequency spread gives a delta peak. Split its
+        # weight equally between neighbours if it falls on a shared edge.
+        flat = triy[:, 0] == triy[:, 2]
+        if np.any(flat):
+            freq = triy[:, 0]
+            inside = flat & (freq >= edges[0]) & (freq <= edges[-1])
+            for side in ("left", "right"):
+                bins = np.searchsorted(edges[1:-1], freq[inside], side=side)
+                np.add.at(y, bins, 0.5 * triweights[inside])
+
+            if np.all(flat):
+                return y
+            triy = triy[~flat]
+            triweights = triweights[~flat]
+
+        rects = np.column_stack((edges[:-1], edges[1:]))
 
         # Make a matrix of 5-arrays (first 3 are tri, latter 2 are rect)
         trirect_mat = np.concatenate(
@@ -234,6 +253,6 @@ class TriAvg(PowderScheme):
         )
         ymat *= triweights[:, None]
 
-        y = np.sum(ymat, axis=0)
+        y += np.sum(ymat, axis=0)
 
         return y

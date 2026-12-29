@@ -121,6 +121,76 @@ class SpectrumDefaultsTestCase(unittest.TestCase):
         np.testing.assert_allclose(spec_mhz, spec_ppm, rtol=1e-6, atol=1e-9)
 
 
+class PowderAverageTestCase(unittest.TestCase):
+
+    def test_constant_frequency_keeps_its_weight(self):
+        avg = TriAvg("hemisphere")
+        points, weights, tris = avg.get_orient_points(8)
+        x = np.linspace(-1, 1, 101)
+        line = avg.average(x, np.zeros(len(points)), weights, tris)
+        expected = np.zeros_like(x)
+        expected[50] = weights[tris].mean(axis=1).sum()
+        np.testing.assert_allclose(line, expected)
+
+    def test_line_on_bin_edge(self):
+        # Keep the outer edges, split the shared edge and discard lines outside.
+        avg = TriAvg("octant")
+        x = np.arange(-1.5, 2.0)
+        y = np.repeat([-3.0, -2.0, 0.0, 2.0, 3.0], 3)
+        line = avg.average(x, y, np.ones(15), np.arange(15).reshape(5, 3))
+        np.testing.assert_allclose(line, [1, 0.5, 0.5, 1])
+
+    def test_flat_and_dispersed_triangles(self):
+        avg = TriAvg("octant")
+        y = np.array([1.0, 1.0, 1.0, 2.0, 2.5, 3.0])
+        weights = np.array([2, 2, 2, 1, 1, 1])
+        line = avg.average(np.arange(5), y, weights, np.arange(6).reshape(2, 3))
+        np.testing.assert_allclose(line, [0, 2, 0.5, 0.5, 0])
+
+    def test_narrow_triangle_straddling_bin_edge(self):
+        avg = TriAvg("octant")
+        x = np.linspace(-1, 1, 100)
+        # The left half is twice as wide, even though the line is very narrow.
+        y = np.array([-2e-18, 0.0, 1e-18])
+        line = avg.average(x, y, np.ones(3), np.array([[0, 1, 2]]))
+        np.testing.assert_allclose(line[49:51], [2 / 3, 1 / 3])
+
+    def test_first_order_central_transition(self):
+        calc = NMRCalculator(io.read(_TESTDATA_DIR / "ethanol.magres"))
+        calc.set_element_isotope("O", 17)
+        calc.set_powder(N=2)
+        spec, freq = calc.spectrum_1d(
+            "17O",
+            effects=NMRFlags.Q_1_ORIENT,
+            min_freq=-8,
+            max_freq=8,
+            bins=601,
+            freq_units="MHz",
+            use_reference=True,
+        )
+        # On this coarse powder grid the satellite background is linear across
+        # the central three bins. The I = 5/2 transition weights are 5:8:9:8:5.
+        i = np.argmin(abs(freq))
+        central = spec[i] - (spec[i - 1] + spec[i + 1]) / 2
+        self.assertAlmostEqual(central / spec.sum(), 9 / 35)
+
+    def test_isotropic_and_anisotropic_sites(self):
+        eth = io.read(_TESTDATA_DIR / "ethanol.magres")
+        carbons = eth[[i for i, s in enumerate(eth.get_chemical_symbols()) if s == "C"]]
+        carbons.set_array("ms", np.array([10 * np.eye(3), np.diag([40.0, 50.0, 60.0])]))
+        spec, freq = NMRCalculator(carbons).spectrum_1d(
+            "13C",
+            effects=NMRFlags.CS,
+            min_freq=0,
+            max_freq=70,
+            bins=141,
+            use_reference=False,
+        )
+        # One site at 10 ppm, the other spread over 40 to 60 ppm.
+        self.assertAlmostEqual(spec[freq < 25].sum(), len(spec))
+        self.assertAlmostEqual(spec[freq > 25].sum(), len(spec))
+
+
 class NegativeGammaTestCase(unittest.TestCase):
 
     @classmethod
