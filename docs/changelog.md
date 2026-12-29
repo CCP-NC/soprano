@@ -144,6 +144,9 @@ All notable changes to Soprano are documented here.
 
 ### Fixes
 
+- `TriAvg.average` now keeps the intensity of lines at the same frequency for every
+  orientation. This restores the first-order central transition of half-integer spins
+  and isotropic sites in `NMRCalculator.spectrum_1d` powder spectra (#55).
 - `NMRData2D` with `reduce=True` and `average_group` averaged a functional group of one molecule
   against the counter-atom of another, because every symmetry copy of the group mapped to the same
   sites and the last one won. The methyl C–H₃ residual coupling came out at −0.13 kHz instead of
